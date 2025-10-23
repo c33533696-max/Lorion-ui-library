@@ -1,0 +1,244 @@
+-- Lorion.lua
+-- Full-featured Lua UI library inspired by Orion
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local Lorion = {}
+
+-- Utility functions
+local function createFrame(props)
+    local frame = Instance.new("Frame")
+    for k,v in pairs(props) do
+        frame[k] = v
+    end
+    return frame
+end
+
+local function createButton(props)
+    local btn = Instance.new("TextButton")
+    for k,v in pairs(props) do btn[k] = v end
+    return btn
+end
+
+local function createLabel(props)
+    local lbl = Instance.new("TextLabel")
+    for k,v in pairs(props) do lbl[k] = v end
+    return lbl
+end
+
+local function createTextBox(props)
+    local box = Instance.new("TextBox")
+    for k,v in pairs(props) do box[k] = v end
+    return box
+end
+
+-- Notification System
+function Lorion:Notify(text, duration)
+    duration = duration or 3
+    local screen = Players.LocalPlayer:WaitForChild("PlayerGui")
+    local notifFrame = createFrame{
+        Size = UDim2.new(0,300,0,50),
+        BackgroundColor3 = Color3.fromRGB(30,30,30),
+        Position = UDim2.new(0.5,-150,0.1,0),
+        AnchorPoint = Vector2.new(0,0),
+        Parent = screen
+    }
+
+    local label = createLabel{
+        Text = text,
+        TextColor3 = Color3.fromRGB(255,255,255),
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1,0,1,0),
+        Parent = notifFrame
+    }
+
+    TweenService:Create(notifFrame,TweenInfo.new(0.5),{Position=UDim2.new(0.5,-150,0.15,0)}):Play()
+    delay(duration,function()
+        TweenService:Create(notifFrame,TweenInfo.new(0.5),{Position=UDim2.new(0.5,-150,0.1,0)}):Play()
+        wait(0.5)
+        notifFrame:Destroy()
+    end)
+end
+
+-- Window
+function Lorion:Window(title, size)
+    local win = createFrame{
+        Size = size or UDim2.new(0,450,0,300),
+        BackgroundColor3 = Color3.fromRGB(25,25,25),
+        AnchorPoint = Vector2.new(0.5,0.5),
+        Position = UDim2.new(0.5,0,0.5,0),
+        Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+    }
+
+    local titleLabel = createLabel{
+        Text = title or "Lorion Window",
+        Size = UDim2.new(1,0,0,35),
+        BackgroundColor3 = Color3.fromRGB(35,35,35),
+        TextColor3 = Color3.fromRGB(255,255,255),
+        Font = Enum.Font.SourceSansBold,
+        TextSize = 20,
+        Parent = win
+    }
+
+    -- Tabs container
+    local tabsFrame = createFrame{
+        Size = UDim2.new(0,100,1,-35),
+        Position = UDim2.new(0,0,0,35),
+        BackgroundColor3 = Color3.fromRGB(30,30,30),
+        Parent = win
+    }
+
+    local contentFrame = createFrame{
+        Size = UDim2.new(1,-100,1,-35),
+        Position = UDim2.new(0,100,0,35),
+        BackgroundColor3 = Color3.fromRGB(25,25,25),
+        Parent = win
+    }
+
+    local windowObj = {Frame = win, Tabs = {}, Content = contentFrame}
+
+    -- Add Tab
+    function windowObj:Tab(name)
+        local btn = createButton{
+            Text = name,
+            Size = UDim2.new(1,0,0,40),
+            BackgroundColor3 = Color3.fromRGB(40,40,40),
+            TextColor3 = Color3.fromRGB(255,255,255),
+            Parent = tabsFrame
+        }
+
+        local tabContent = createFrame{
+            Size = UDim2.new(1,0,1,0),
+            BackgroundTransparency = 1,
+            Parent = contentFrame
+        }
+        tabContent.Visible = false
+
+        btn.MouseButton1Click:Connect(function()
+            for _, t in pairs(self.Tabs) do
+                t.Content.Visible = false
+            end
+            tabContent.Visible = true
+        end)
+
+        table.insert(self.Tabs,{Button=btn,Content=tabContent})
+
+        local tabObj = {Frame = tabContent}
+
+        -- Components
+        function tabObj:Button(text, callback)
+            local b = createButton{
+                Text = text,
+                Size = UDim2.new(1,-10,0,30),
+                Position = UDim2.new(0,5,0,#self.Frame:GetChildren()*35),
+                BackgroundColor3 = Color3.fromRGB(60,60,60),
+                TextColor3 = Color3.fromRGB(255,255,255),
+                Parent = self.Frame
+            }
+            b.MouseButton1Click:Connect(callback)
+            return b
+        end
+
+        function tabObj:Toggle(text, default, callback)
+            local toggled = default or false
+            local frame = createFrame{
+                Size = UDim2.new(1,-10,0,30),
+                BackgroundColor3 = Color3.fromRGB(50,50,50),
+                Position = UDim2.new(0,5,0,#self.Frame:GetChildren()*35),
+                Parent = self.Frame
+            }
+            local lbl = createLabel{
+                Text = text,
+                Size = UDim2.new(0.7,0,1,0),
+                BackgroundTransparency = 1,
+                TextColor3 = Color3.fromRGB(255,255,255),
+                TextXAlignment = Enum.TextXAlignment.Left,
+                Parent = frame
+            }
+            local toggleBtn = createButton{
+                Text = toggled and "ON" or "OFF",
+                Size = UDim2.new(0.3,0,1,0),
+                Position = UDim2.new(0.7,0,0,0),
+                BackgroundColor3 = toggled and Color3.fromRGB(0,200,0) or Color3.fromRGB(200,0,0),
+                TextColor3 = Color3.fromRGB(255,255,255),
+                Parent = frame
+            }
+            toggleBtn.MouseButton1Click:Connect(function()
+                toggled = not toggled
+                toggleBtn.Text = toggled and "ON" or "OFF"
+                toggleBtn.BackgroundColor3 = toggled and Color3.fromRGB(0,200,0) or Color3.fromRGB(200,0,0)
+                if callback then callback(toggled) end
+            end)
+            return frame
+        end
+
+        function tabObj:Slider(text,min,max,default,callback)
+            min=min or 0 max=max or 100 default=default or min
+            local frame = createFrame{
+                Size=UDim2.new(1,-10,0,40),
+                BackgroundColor3=Color3.fromRGB(50,50,50),
+                Position=UDim2.new(0,5,0,#self.Frame:GetChildren()*45),
+                Parent=self.Frame
+            }
+            local lbl = createLabel{
+                Text=text.." ("..default..")",
+                Size=UDim2.new(1,0,0.4,0),
+                BackgroundTransparency=1,
+                TextColor3=Color3.fromRGB(255,255,255),
+                Parent=frame
+            }
+            local sliderBg=createFrame{
+                Size=UDim2.new(1,0,0.6,0),
+                Position=UDim2.new(0,0,0.4,0),
+                BackgroundColor3=Color3.fromRGB(70,70,70),
+                Parent=frame
+            }
+            local sliderBtn=createFrame{
+                Size=UDim2.new((default-min)/(max-min),0,1,0),
+                BackgroundColor3=Color3.fromRGB(0,200,255),
+                Parent=sliderBg
+            }
+            local dragging=false
+            sliderBtn.InputBegan:Connect(function(input)
+                if input.UserInputType==Enum.UserInputType.MouseButton1 then dragging=true end
+            end)
+            sliderBtn.InputEnded:Connect(function(input)
+                if input.UserInputType==Enum.UserInputType.MouseButton1 then dragging=false end
+            end)
+            sliderBg.InputChanged:Connect(function(input)
+                if dragging and input.UserInputType==Enum.UserInputType.MouseMovement then
+                    local mouse=Players.LocalPlayer:GetMouse()
+                    local pos=math.clamp(mouse.X-sliderBg.AbsolutePosition.X,0,sliderBg.AbsoluteSize.X)
+                    sliderBtn.Size=UDim2.new(pos/sliderBg.AbsoluteSize.X,0,1,0)
+                    local val=math.floor(min+((max-min)*(pos/sliderBg.AbsoluteSize.X)))
+                    lbl.Text=text.." ("..val..")"
+                    if callback then callback(val) end
+                end
+            end)
+            return frame
+        end
+
+        function tabObj:TextBox(placeholder,callback)
+            local box=createTextBox{
+                Text="",
+                PlaceholderText=placeholder or "",
+                Size=UDim2.new(1,-10,0,30),
+                Position=UDim2.new(0,5,0,#self.Frame:GetChildren()*35),
+                BackgroundColor3=Color3.fromRGB(60,60,60),
+                TextColor3=Color3.fromRGB(255,255,255),
+                Parent=self.Frame
+            }
+            box.FocusLost:Connect(function()
+                if callback then callback(box.Text) end
+            end)
+            return box
+        end
+
+        return tabObj
+    end
+
+    return windowObj
+end
+
+return Lorion
